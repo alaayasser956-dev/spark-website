@@ -54,7 +54,7 @@ main>section{position:relative;height:calc(var(--h)*1vh)}.film main picture{disp
 .side dl{display:flex;gap:clamp(20px,3vw,52px);margin-top:16px}.side dt{font-size:15px}.side dd{font:400 clamp(28px,3vw,52px)/1.1 var(--display);white-space:nowrap}
 
 footer{position:relative;z-index:2;display:flex;flex-direction:column;justify-content:space-between;gap:48px;min-height:100vh;min-height:100svh;background:var(--ball);color:var(--navy);padding:clamp(120px,20vh,220px) var(--gut) clamp(28px,5vh,52px)}
-footer h2{font-size:clamp(64px,15.2vw,300px);line-height:.95;letter-spacing:-.03em}
+footer h2{font-size:clamp(60px,12.4vw,250px);line-height:.95;letter-spacing:-.03em}
 .cols{display:flex;flex-wrap:wrap;gap:20px 48px;justify-content:space-between;align-items:end}
 .plain{display:flex;align-items:center;gap:16px;font-size:20px}.plain svg{width:132px;aspect-ratio:1042/400}
 .cols nav{display:flex;flex-wrap:wrap;gap:0 24px}.cols nav a{padding:10px 0;text-underline-offset:6px;text-decoration-thickness:1px}.cols nav a:hover{text-decoration-thickness:3px}
