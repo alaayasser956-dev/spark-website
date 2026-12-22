@@ -36,10 +36,10 @@ class Reel {
     else { this.busy.delete(m.k); if (m.bmp) { this.img.get(m.k)?.close(); this.img.set(m.k, m.bmp); } }
   }
   ask(k) { if (this.ready && !this.img.has(k) && !this.busy.has(k) && this.busy.size < 8) { this.busy.add(k); send({ name: this.name, k }); } }
-  want(i, dir, ahead) { // the frames about to be needed, plus every sixth one so a fast flick always has something close
+  want(i, dir, ahead) { // the frames about to be needed, plus every eighth one so a fast flick always has something close
     if (!this.ready) return; const lo = Math.max(0, i - (dir < 0 ? ahead : 4)), hi = Math.min(this.len - 1, i + (dir < 0 ? 4 : ahead));
-    for (const [k, b] of this.img) if ((k < lo - 5 || k > hi + 5) && k % 6) { b.close(); this.img.delete(k); }
-    this.ask(i); this.ask(Math.min(this.len - 1, i + 1)); for (let d = 1; d <= ahead; d++) { const k = i + d * dir; if (k >= lo && k <= hi) this.ask(k); } for (let k = 0; k < this.len; k += 6) this.ask(k);
+    for (const [k, b] of this.img) if ((k < lo - 5 || k > hi + 5) && k % 8) { b.close(); this.img.delete(k); }
+    this.ask(i); this.ask(Math.min(this.len - 1, i + 1)); for (let d = 1; d <= ahead; d++) { const k = i + d * dir; if (k >= lo && k <= hi) this.ask(k); } for (let k = 0; k < this.len; k += 8) this.ask(k);
   }
   near(i) { let best = null, d = 1e9; for (const [k, b] of this.img) if (Math.abs(k - i) < d) { d = Math.abs(k - i); best = b; } return best; }
   drop() { for (const b of this.img.values()) b.close(); this.img.clear(); }
@@ -77,10 +77,10 @@ const at = (m, f) => { if (f <= m[0][0]) return m[0][1]; for (let i = 1; i < m.l
 
 // ---------- drawing ----------
 let sharp = 6; // 1 blends neighbouring frames evenly (moving); higher settles on one clean frame (still)
-const last = [], dir = [];
+const last = [], dir = [], scale = i => (reels[i].len - 1) / (SETS[i].len - 1); // a film may hold more frames than the map counts
 function plate(i, frame) {
   const r = reels[i], [w, h] = FILM[o]; if (last[i] !== undefined && Math.abs(frame - last[i]) > 1e-3) dir[i] = Math.sign(frame - last[i]); last[i] = frame;
-  const n = Math.floor(frame), k = clamp((frame - n - .5) * sharp + .5); r.want(n, dir[i] || 1, 14);
+  const x = scale(i); frame *= x; const n = Math.floor(frame), k = clamp((frame - n - .5) * (x > 1.5 || sharp > 7 ? sharp : sharp * .6) + .5); r.want(n, dir[i] || 1, x > 1.5 ? 24 : 14);
   const a = r.img.get(k < .02 || !r.img.has(n + 1) ? n : k > .98 ? n + 1 : n) || r.near(frame);
   if (!a) { const s = still(Object.values(SETS[i].still)[0]); if (s) g.drawImage(s, 0, 0, w, h); else { g.fillStyle = SETS[i].col; g.fillRect(0, 0, w, h); } return; }
   g.drawImage(a, 0, 0); if (k >= .02 && k <= .98 && r.img.has(n) && r.img.has(n + 1)) { g.globalAlpha = k; g.drawImage(r.img.get(n + 1), 0, 0); g.globalAlpha = 1; }
@@ -94,7 +94,7 @@ function draw(t) {
     const [w, h] = FILM[o], k = (f - CUT[c]) / (1 - CUT[c]), q = SETS[c].star[o], e = k * k * (1.6 - .6 * k);
     g.save(); starPath(q[0] * w, q[1] * h, Math.hypot(w, h) * (.02 + 2.4 * e), .125 + .62 * ss(.25, 1, k), k * .5); g.clip(); plate(c + 1, frame(c + 1)); g.restore(); if (k > .72) dark = !!SETS[c + 1].dark;
   }
-  reels.forEach((r, i) => { if (i === c || (wiping && i === c + 1)) return; if (Math.abs(i + .5 - t) < 1.3) r.want(Math.floor(frame(i)), i > c ? 1 : -1, 6); else if (Math.abs(i + .5 - t) > 2 && r.img.size) r.drop(); });
+  reels.forEach((r, i) => { if (i === c || (wiping && i === c + 1)) return; if (Math.abs(i + .5 - t) < 1.3) r.want(Math.floor(frame(i) * scale(i)), i > c ? 1 : -1, 6); else if (Math.abs(i + .5 - t) > 2 && r.img.size) r.drop(); });
   if (c < 5) Object.values(SETS[c + 1].still).forEach(still); Object.values(SETS[c].still).forEach(still);
   return [c, dark];
 }
@@ -137,7 +137,7 @@ function tick(now) {
   if (calm.matches || cur === undefined || Math.abs(goal - cur) > 1.4) { cur = goal; vel = 0; }
   else for (let i = 0; i < 4; i++) { const h = dt / 4; vel += ((goal - cur) * 196 - vel * 28) * h; cur += vel * h; } // a spring with no bounce: starts and stops gently
   if (Math.abs(goal - cur) < 1e-4 && Math.abs(vel) < 1e-3) { cur = goal; vel = 0; }
-  const moving = Math.abs(vel) > .012 || (cap.at >= 0 && cap.at < 1.9) || cap.hold; sharp += ((moving ? 1.7 : 8) - sharp) * (1 - Math.exp(-dt * 9)); if (!moving && sharp > 7.9) sharp = 8;
+  const moving = Math.abs(vel) > .012 || (cap.at >= 0 && cap.at < 1.9) || cap.hold; sharp += ((moving ? 3.2 : 8) - sharp) * (1 - Math.exp(-dt * 9)); if (!moving && sharp > 7.9) sharp = 8;
   if (!calm.matches) { const e = 1 - Math.exp(-dt * 5); ptr.sx += (ptr.x - ptr.sx) * e; ptr.sy += (ptr.y - ptr.sy) * e; const tr = `translate3d(${(-ptr.sx * .4).toFixed(3)}%,${(ptr.sy * .4).toFixed(3)}%,0) scale(1.012)`; if (tr !== wrap.tr) wrap.style.transform = wrap.tr = tr; }
   capStep(dt); if (cap.at >= 0 && cur < 4.95) recap(); turn(dt, y);
   const end = tops.at(-1)[0] + tops.at(-1)[1], past = y + VH * .06 > end, s = `${cur.toFixed(5)},${cap.frame.toFixed(2)},${sharp.toFixed(1)},${past}`;
