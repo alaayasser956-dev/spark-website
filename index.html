@@ -19,8 +19,9 @@
 
 <header class="nav">
   <a class="home" href="#logo-set" aria-label="Spark, back to the start"><svg aria-hidden="true"><use href="#logo"/></svg></a>
-  <nav aria-label="Scenes"><a href="#mountain" data-c="1">Mountain</a><a href="#fizz" data-c="2">Fizz</a><a href="#zero" data-c="3">Zero</a><a href="#court" data-c="4">Court</a></nav>
-  <a class="btn" href="#open">Open a bottle</a>
+  <nav aria-label="Scenes"><a href="#mountain" data-c="1">Mountain</a><a href="#fizz" data-c="2">Fizz</a><a href="#zero" data-c="3">Zero</a><a href="#court" data-c="4">Court</a><a href="#open" data-c="5">Open</a></nav>
+  <button id="cart-open" type="button">Cart <span data-count>0</span></button>
+  <a class="btn" href="#shop">Shop</a>
 </header>
 
 <main>
@@ -60,10 +61,39 @@
   <dl><div><dt>Sugar</dt><dd>0 g</dd></div><div><dt>Energy</dt><dd>0 kcal</dd></div><div><dt>Total fat</dt><dd>0 g</dd></div></dl></div>
 </section>
 
+<section id="shop" aria-label="Shop">
+  <article class="cobalt"><img src="shop/bottle.webp" alt="One Spark bottle" width="1200" height="1500" loading="lazy"><div><h2>One bottle</h2><p class="price" data-price="bottle">30 EGP</p><button class="btn" type="button" data-add="bottle">Add to cart</button></div></article>
+  <article class="ink"><img src="shop/bundle.webp" alt="Twelve Spark bottles in three rows" width="1200" height="1500" loading="lazy"><div><h2>Bundle of 12</h2><p class="price" data-price="bundle">360 EGP</p><button class="btn" type="button" data-add="bundle">Add to cart</button></div></article>
+</section>
+
 <footer>
   <h2>Find us on Talabat Mart.</h2>
-  <div class="cols"><p class="plain"><svg role="img" aria-label="Spark"><use href="#logo"/></svg><span>Plain</span> <span lang="ar" dir="rtl">سادة</span></p><nav aria-label="Go back to a scene"><a href="#mountain">Mountain</a><a href="#fizz">Fizz</a><a href="#zero">Zero</a><a href="#court">Court</a><a href="#open">Open a bottle</a></nav></div>
+  <div class="cols"><p class="plain"><svg role="img" aria-label="Spark"><use href="#logo"/></svg><span>Plain</span> <span lang="ar" dir="rtl">سادة</span></p><nav aria-label="Go back to a scene"><a href="#mountain">Mountain</a><a href="#fizz">Fizz</a><a href="#zero">Zero</a><a href="#court">Court</a><a href="#open">Open a bottle</a><a href="#shop">Shop</a></nav></div>
 </footer>
+
+<dialog id="cart" aria-labelledby="cart-title" data-step="cart">
+  <div class="sheet">
+    <header><h2 id="cart-title">Your cart</h2><button class="close" type="button" data-close aria-label="Close cart"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4 4l12 12M16 4L4 16"/></svg></button></header>
+    <p class="sr" id="cart-live" aria-live="polite"></p>
+    <div class="s-cart"><ul id="lines"></ul><p class="none">Nothing in here yet. <a href="#shop" data-close>Pick a bottle or a bundle.</a></p></div>
+    <form id="details" class="s-pay" novalidate>
+      <p id="shut">Online orders aren’t open yet. Until then, find us on Talabat Mart.</p>
+      <fieldset id="fields"><legend class="sr">Delivery details</legend>
+        <label>Full name<input name="name" autocomplete="name" required maxlength="80"></label>
+        <label>Mobile number<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010 1234 5678" required maxlength="20"></label>
+        <label>Area<input name="area" autocomplete="address-level2" placeholder="Maadi, Cairo" required maxlength="80"></label>
+        <label>Street, building and flat<input name="address" autocomplete="street-address" required maxlength="160"></label>
+        <label>Note for delivery (optional)<textarea name="note" rows="2" maxlength="240"></textarea></label>
+      </fieldset>
+    </form>
+    <div class="s-sent"><p>WhatsApp has opened with your order written out. Press send there to place it.</p><p><a id="again-link" target="_blank" rel="noopener" href="#shop">WhatsApp didn’t open? Try again.</a></p></div>
+    <div class="foot"><p class="tot">Items total <strong data-total>0 EGP</strong></p>
+      <button class="btn s-cart" id="to-pay" type="button">Check out</button>
+      <button class="btn s-pay" id="send" type="button">Send order on WhatsApp</button><button class="text s-pay" id="back" type="button">Back to cart</button>
+      <button class="btn s-sent" id="done" type="button">I’ve sent it</button></div>
+  </div>
+</dialog>
+<script type="module" src="js/shop.js"></script>
 <script type="module" src="js/main.js" onerror="document.documentElement.className='flat'"></script>
 </body>
 </html>

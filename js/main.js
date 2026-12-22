@@ -55,6 +55,7 @@ function still(name) {
 function rest(s) { if (s === shown) return; shown?.classList.remove('on'); s?.classList.add('on'); shown = s; }
 
 // ---------- layout ----------
+const shop = $('#shop'); let tiles = [], shopEnd = 0;
 let o = side(), reels, spin, tops = [], VH = innerHeight, turnTop = 0;
 const stage = $('#stage'), wrap = $('#set'), g = stage.getContext('2d', { alpha: false }), sc = $('#spin'), sg = sc.getContext('2d', { alpha: false });
 const sections = $$('main > section'), copies = $$('[data-show]').map(el => ({ el, sec: sections.indexOf(el.closest('section')), r: el.dataset.show.split(',').map(Number), a: -1 })), nav = $('.nav'), links = $$('.nav a[data-c]');
@@ -66,7 +67,7 @@ function size() {
   if (side() !== o || !reels) { o = side(); reelsFor(); VH = innerHeight; measure(); queue(); }
   measure(); dirty = true;
 }
-function measure() { VH = innerHeight; tops = sections.map(s => [s.offsetTop, s.offsetHeight]); turnTop = $('#turn').offsetTop; }
+function measure() { VH = innerHeight; tops = sections.map(s => [s.offsetTop, s.offsetHeight]); turnTop = $('#turn').offsetTop; tiles = $$('#shop article').map(a => [shop.offsetTop + a.offsetTop, a.offsetLeft]); shopEnd = shop.offsetTop + shop.offsetHeight; }
 async function queue() { // nearest chapters first, two at a time
   const mine = reels, left = mine.map((_, i) => i);
   const next = async () => { while (left.length && mine === reels) { const c = chapter(scrollY); left.sort((a, b) => Math.abs(a + .4 - c) - Math.abs(b + .4 - c)); await mine[left.shift()].load(); } };
@@ -140,9 +141,10 @@ function tick(now) {
   const moving = Math.abs(vel) > .012 || (cap.at >= 0 && cap.at < 1.9) || cap.hold; sharp += ((moving ? 3.2 : 8) - sharp) * (1 - Math.exp(-dt * 9)); if (!moving && sharp > 7.9) sharp = 8;
   if (!calm.matches) { const e = 1 - Math.exp(-dt * 5); ptr.sx += (ptr.x - ptr.sx) * e; ptr.sy += (ptr.y - ptr.sy) * e; const tr = `translate3d(${(-ptr.sx * .4).toFixed(3)}%,${(ptr.sy * .4).toFixed(3)}%,0) scale(1.012)`; if (tr !== wrap.tr) wrap.style.transform = wrap.tr = tr; }
   capStep(dt); if (cap.at >= 0 && cur < 4.95) recap(); turn(dt, y);
-  const end = tops.at(-1)[0] + tops.at(-1)[1], past = y + VH * .06 > end, s = `${cur.toFixed(5)},${cap.frame.toFixed(2)},${sharp.toFixed(1)},${past}`;
+  const end = tops.at(-1)[0] + tops.at(-1)[1], past = y + VH * .06 > end, s = `${cur.toFixed(5)},${cap.frame.toFixed(2)},${sharp.toFixed(1)},${past ? Math.round(y) : 0}`;
   if (s === state && !dirty) return; state = s; dirty = false;
-  copy(cur); let c = 5, dark = true; if (y < end) [c, dark] = draw(cur); if (past) dark = true; nav.classList.toggle('dark', dark); nav.classList.toggle('pill', c === 3 && !past);
+  copy(cur); let c = 5, dark = true; if (y < end) [c, dark] = draw(cur); const bar = y + 44, inShop = past && bar > tiles[0][0] && bar < shopEnd, split = inShop && tiles[1][1] > 0; // the nav sits over a blue tile, then a yellow one
+  if (past) dark = !(inShop && !split && bar < tiles[1][0]); nav.classList.toggle('split', split); nav.classList.toggle('dark', dark); nav.classList.toggle('pill', c === 3 && !past);
   links.forEach(l => { const on = +l.dataset.c === Math.floor(cur + .12) && !past; if (on !== l.on) { l.on = on; on ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); } });
 }
 addEventListener('resize', size); document.fonts?.ready.then(size); size(); requestAnimationFrame(tick);
