@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <title>Spark sparkling water shop</title>
-<meta name="claude:search" content="A simple shop page for Spark, a plain sparkling water in a glass bottle. Visitors choose a single bottle or a bundle of twelve, fill a bag and go through checkout. Clean white and sky blue with navy serif headings and still product pictures. Also: water brand website, small online store, product landing page.">
+<meta name="claude:search" content="A simple shop page for Spark, a plain sparkling water in a glass bottle. Visitors choose a single bottle or a bundle of twelve, fill a bag and go through checkout. Clean white and sky blue with navy serif headings; twelve bottles line up in the opening picture. Also: water brand website, small online store, product landing page.">
 <meta name="description" content="Spark is plain sparkling water in a glass bottle. Buy one, or a bundle of twelve.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/marcellus-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js');setTimeout(() => document.documentElement.classList.add('ready'), 3000);</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -24,15 +25,31 @@
 
 <main id="top">
   <section class="hero">
-    <picture>
-      <source media="(max-aspect-ratio: 7/10)" srcset="img/line-portrait.webp">
-      <img src="img/line.webp" alt="Twelve bottles of Spark in a line that runs off into the distance" width="2560" height="1440" fetchpriority="high">
-    </picture>
+    <div class="stage" role="img" aria-label="Twelve bottles of Spark in a line that runs off into the distance">
+      <picture class="ground"><source media="(max-aspect-ratio: 7/10)" srcset="img/hero/ground-p.webp"><img src="img/hero/ground-l.webp" alt="" width="1280" height="720"></picture>
+      <picture class="bottle" style="--i:0;--l:15.781%;--t:43.611%;--w:7.812%"><source media="(max-aspect-ratio: 7/10)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="img/hero/12-l.webp" alt="" width="200" height="380"></picture>
+      <picture class="bottle" style="--i:1;--l:17.031%;--t:43.333%;--w:8.438%"><source media="(max-aspect-ratio: 7/10)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="img/hero/11-l.webp" alt="" width="216" height="400"></picture>
+      <picture class="bottle" style="--i:2;--l:18.75%;--t:42.778%;--w:8.75%"><source media="(max-aspect-ratio: 7/10)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="img/hero/10-l.webp" alt="" width="224" height="424"></picture>
+      <picture class="bottle" style="--i:3;--l:20.469%;--t:42.222%;--w:9.375%"><source media="(max-aspect-ratio: 7/10)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="img/hero/09-l.webp" alt="" width="240" height="452"></picture>
+      <picture class="bottle" style="--i:4;--l:22.812%;--t:41.667%;--w:9.844%"><source media="(max-aspect-ratio: 7/10)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="img/hero/08-l.webp" alt="" width="252" height="480"></picture>
+      <picture class="bottle" style="--i:5;--l:24.844%;--t:40.833%;--w:11.094%"><source media="(max-aspect-ratio: 7/10)" srcset="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw=="><img src="img/hero/07-l.webp" alt="" width="284" height="515"></picture>
+      <picture class="bottle" style="--i:6;--l:27.656%;--t:40.0%;--w:12.188%;--pl:0.0%;--pt:55.156%;--pw:6.944%"><source media="(max-aspect-ratio: 7/10)" srcset="img/hero/06-p.webp" width="75" height="474"><img src="img/hero/06-l.webp" alt="" width="312" height="560"></picture>
+      <picture class="bottle" style="--i:7;--l:30.781%;--t:38.889%;--w:14.219%;--pl:0.0%;--pt:54.531%;--pw:17.778%"><source media="(max-aspect-ratio: 7/10)" srcset="img/hero/05-p.webp" width="192" height="513"><img src="img/hero/05-l.webp" alt="" width="364" height="608"></picture>
+      <picture class="bottle" style="--i:8;--l:34.531%;--t:37.778%;--w:17.344%;--pl:0.0%;--pt:53.75%;--pw:32.5%"><source media="(max-aspect-ratio: 7/10)" srcset="img/hero/04-p.webp" width="351" height="561"><img src="img/hero/04-l.webp" alt="" width="444" height="668"></picture>
+      <picture class="bottle" style="--i:9;--l:39.219%;--t:36.111%;--w:21.25%;--pl:6.944%;--pt:52.969%;--pw:43.333%"><source media="(max-aspect-ratio: 7/10)" srcset="img/hero/03-p.webp" width="468" height="615"><img src="img/hero/03-l.webp" alt="" width="544" height="748"></picture>
+      <picture class="bottle" style="--i:10;--l:44.844%;--t:33.889%;--w:24.531%;--pl:18.611%;--pt:51.875%;--pw:47.222%"><source media="(max-aspect-ratio: 7/10)" srcset="img/hero/02-p.webp" width="510" height="681"><img src="img/hero/02-l.webp" alt="" width="628" height="848"></picture>
+      <picture class="bottle" style="--i:11;--l:52.031%;--t:31.389%;--w:31.562%;--pl:33.611%;--pt:50.469%;--pw:57.222%"><source media="(max-aspect-ratio: 7/10)" srcset="img/hero/01-p.webp" width="618" height="771"><img src="img/hero/01-l.webp" alt="" width="808" height="980"></picture>
+      <canvas class="fizz" aria-hidden="true" style="--l:49.033%;--t:46.346%;--w:6.358%;--h:15.357%;--pl:26.617%;--pt:59.181%;--pw:12.494%;--ph:9.549%"></canvas>
+      <canvas class="fizz" aria-hidden="true" style="--l:56.926%;--t:45.493%;--w:7.241%;--h:17.49%;--pl:42.048%;--pt:58.736%;--pw:13.947%;--ph:10.659%"></canvas>
+      <canvas class="fizz" aria-hidden="true" style="--l:67.366%;--t:44.365%;--w:8.409%;--h:20.311%;--pl:61.54%;--pt:58.175%;--pw:15.782%;--ph:12.061%"></canvas>
+      <svg class="glint" viewBox="0 0 100 100" aria-hidden="true"><path d="M50.0 0.0L52.1 44.9L79.0 21.0L55.1 47.9L100.0 50.0L55.1 52.1L79.0 79.0L52.1 55.1L50.0 100.0L47.9 55.1L21.0 79.0L44.9 52.1L0.0 50.0L44.9 47.9L21.0 21.0L47.9 44.9Z"/></svg>
+    </div>
     <div class="hero-text">
       <h1>Find your Spark.</h1>
       <p>Plain sparkling water in a glass bottle.</p>
       <a class="btn" href="#shop">Shop Spark</a>
     </div>
+    <button class="hero-pause" type="button" aria-label="Pause animation" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path class="pause" d="M8 5h3v14H8zM13 5h3v14h-3z"/><path class="play" d="M8 5l11 7-11 7z"/></svg></button>
   </section>
 
   <section class="shop" id="shop">
@@ -51,7 +68,7 @@
         <div class="buy" data-buy></div>
       </article>
     </div>
-    <noscript><p>The bag needs JavaScript. You can also find us on Talabat Mart.</p></noscript>
+    <noscript><p>The bag needs JavaScript. You can also find us on Talabat Mart and Breadfast.</p></noscript>
   </section>
 
   <section class="label" id="label">
@@ -76,7 +93,11 @@
 </main>
 
 <footer class="close">
-  <h2>Find us on Talabat Mart.</h2>
+  <h2>Find us on</h2>
+  <ul class="stores">
+    <li>Talabat Mart</li>
+    <li>Breadfast</li>
+  </ul>
   <div class="footer">
     <p>Spark sparkling water, plain <span lang="ar" dir="rtl">سادة</span></p>
     <a href="#shop">Shop</a>
@@ -96,7 +117,7 @@
   <form data-view="checkout" novalidate hidden>
     <div class="bag-bar"><button class="link" type="button" data-to-bag>Back to bag</button><button class="link" type="button" data-close-bag>Close</button></div>
     <h2>Where should it go?</h2>
-    <p class="shut">Online orders are not open yet. Until then, find us on Talabat Mart.</p>
+    <p class="shut">Online orders are not open yet. Until then, find us on Talabat Mart and Breadfast.</p>
     <ul class="summary" data-summary></ul>
     <div class="field"><label for="name">Full name</label><input id="name" name="name" autocomplete="name" required aria-describedby="name-error" data-error="Write the name of the person receiving it."><p id="name-error"></p></div>
     <div class="field"><label for="phone">Mobile number</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required aria-describedby="phone-error" data-error="Write an Egyptian mobile number, such as 010 0000 0000."><p id="phone-error"></p></div>
@@ -108,6 +129,7 @@
     <p class="status" role="status"></p>
   </form>
 </dialog>
+<script src="js/hero.js"></script>
 <script src="js/shop.js"></script>
 </body>
 </html>

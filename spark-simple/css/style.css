@@ -1,9 +1,9 @@
 /* Hallmark · shape: Shop Window · genre: editorial · theme: custom · job: buy · idea: "one bottle, or the whole line of twelve" · vibe: "clear sky, glass, plain, unhurried"
- * paper: white · accent: navy #161d4f · display: Marcellus · body: Readex Pro · hero: headline in open sky above a receding line of twelve bottles · nav: wordmark, two links, bag count · footer: wordmark, links, Arabic label line · imagery: rendered product stills 4, brand photographs 2 · signature: twelve bottles walking off to the horizon
+ * paper: white · accent: navy #161d4f · display: Marcellus · body: Readex Pro · hero: headline in open sky above a receding line of twelve bottles · nav: wordmark, two links, bag count · footer: wordmark, links, Arabic label line · imagery: rendered product stills 3 and a layered opening picture, brand photographs 2 · signature: twelve bottles walking off to the horizon
  * axes: light/roman-serif/cool · posture: committed, sky field from the brand poster · brand: Spark (supplied logo and photographs) · contrast: pass · fold: pass · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H5 E4 S4 R5 V4 · weakest: E, checkout has no order destination yet; it says so instead of pretending */
 /* Hallmark · waive 7b · surface: absolute · pure white is the logo's own colour and the paper it sits on */
-/* Hallmark · waive 79 · the line of bottles is a full-hero image behind the text and fills the screen down to the fold */
+/* Hallmark · waive 79 · full-hero layered picture behind the text · the line of bottles fills the screen down to the fold */
 @font-face { font-family: Marcellus; src: url(../fonts/marcellus-latin-400-normal.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: "Readex Pro"; src: url(../fonts/readex-pro-arabic-wght-normal.woff2) format("woff2"); font-weight: 160 700; font-display: swap; unicode-range: U+0600-06FF, U+0750-077F, U+FB50-FDFF, U+FE70-FEFC; }
 @font-face { font-family: "Readex Pro"; src: url(../fonts/readex-pro-latin-wght-normal.woff2) format("woff2"); font-weight: 160 700; font-display: swap; }
@@ -69,8 +69,35 @@ button, input, textarea { font: inherit; color: inherit; }
 .bag-open span { font-variant-numeric: tabular-nums; }
 
 /* Hero */
-.hero { position: relative; height: calc(100svh - var(--header)); min-height: 560px; max-height: 1080px; background: var(--color-sky); }
-.hero img { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: 70% 100%; }
+.hero { position: relative; height: calc(100svh - var(--header)); min-height: 560px; max-height: 1080px; overflow: clip; container-type: size; background: var(--color-sky); }
+/* The stage covers the hero the way object-fit: cover would, so layers can sit in % of the picture. */
+.stage { --first: 0; --wide: max(100cqw, 100cqh * 16 / 9); position: absolute; bottom: 0; left: calc((100cqw - var(--wide)) * 0.7); width: var(--wide); aspect-ratio: 16 / 9; }
+.stage picture, .stage canvas, .glint { position: absolute; }
+.ground { inset: 0; }
+.bottle, .fizz { left: var(--l); top: var(--t); width: var(--w); }
+.fizz { height: var(--h); }
+.glint { left: 74.1%; top: 74.3%; width: 9%; margin: -4.5% 0 0 -4.5%; fill: var(--color-paper); opacity: 0; }
+@media (max-aspect-ratio: 7/10) {
+  .stage { --first: 6; --wide: max(100cqw, 100cqh * 9 / 16); left: calc((100cqw - var(--wide)) * 0.5); aspect-ratio: 9 / 16; }
+  .bottle, .fizz { left: var(--pl, 0); top: var(--pt, 0); width: var(--pw, 0); }
+  .fizz { height: var(--ph); }
+  .glint { left: 74.1%; top: 75.9%; width: 20%; margin: -10% 0 0 -10%; }
+}
+.js .bottle { animation: set-down 0.7s var(--ease-out) calc(0.1s + (var(--i) - var(--first)) * 0.09s) backwards; }
+.js .fizz { animation: appear 0.6s linear 1.7s backwards; }
+.js .glint { animation: glint 6s var(--ease-out) 1.8s infinite backwards; }
+.js .hero-text > * { animation: rise 0.6s var(--ease-out) backwards; }
+.js:not(.ready) .stage > *, .js .hero.paused .glint { animation-play-state: paused; }
+@keyframes set-down { from { opacity: 0; transform: translateY(-7%); } }
+@keyframes appear { from { opacity: 0; } }
+@keyframes rise { from { opacity: 0; transform: translateY(12px); } }
+@keyframes glint { 0% { opacity: 0; transform: scale(0.1) rotate(-30deg); } 5% { opacity: 1; transform: scale(1) rotate(0deg); } 16%, 100% { opacity: 0; transform: scale(0.2) rotate(30deg); } }
+.hero-pause { position: absolute; right: var(--gutter); bottom: var(--space-md); width: 44px; height: 44px; padding: var(--space-xs); border: 0; border-radius: var(--radius); background: none; cursor: pointer; }
+.hero-pause svg { display: block; fill: var(--color-ink); }
+.hero-pause:hover { background: var(--color-paper); }
+.hero-pause:active { transform: translateY(1px); }
+.hero-pause .play, .held .pause { display: none; }
+.held .play { display: block; }
 .hero-text { position: relative; padding: clamp(28px, 6svh, 72px) var(--gutter) 0; }
 .hero-text p { max-width: 34ch; margin: var(--space-md) 0 var(--space-lg); font-size: clamp(17px, 1.4vw, 20px); }
 
@@ -112,7 +139,9 @@ button, input, textarea { font: inherit; color: inherit; }
 
 /* Close */
 .close { padding: var(--section) var(--gutter) var(--space-xl); background: var(--color-sky); }
-.close h2 { font-size: clamp(44px, 7.4vw, 116px); max-width: 12ch; }
+.close h2 { font-size: clamp(26px, 2.6vw, 38px); letter-spacing: 0; }
+.stores { margin-top: var(--space-lg); border-bottom: 1px solid var(--color-ink); }
+.stores li { padding: var(--space-md) 0 var(--space-lg); border-top: 1px solid var(--color-ink); font: 400 clamp(46px, 8.6vw, 132px)/1.04 var(--font-display); letter-spacing: -0.02em; }
 .footer { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-md) var(--space-xl); margin-top: var(--space-4xl); }
 .footer p { margin-right: auto; }
 .footer a { padding: var(--space-sm) 0; text-decoration: none; }
@@ -150,7 +179,6 @@ button, input, textarea { font: inherit; color: inherit; }
 @media (max-width: 760px) {
   :root { --header: 64px; }
   .header a:not(.logo) { display: none; }
-  .hero img { object-position: 50% 100%; }
   .products, .places { grid-template-columns: minmax(0, 1fr); }
   .product figure { height: 112vw; max-height: 560px; }
   .places { gap: var(--space-xl); }
@@ -165,6 +193,7 @@ button, input, textarea { font: inherit; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .bag[open] { animation: none; }
+  .bag[open], .js .stage > *, .js .hero-text > * { animation: none; }
+  .fizz { display: none; }
   .btn, .bag-open { transition: none; }
 }
