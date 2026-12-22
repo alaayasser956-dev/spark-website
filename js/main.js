@@ -1,92 +1,111 @@
 // Plays the ray-traced sets as the page scrolls. Each set is a short run of frames;
 // the star cuts the hole you travel through to reach the next one.
-import * as sound from './sound.js';
+// To stay smooth: frames decode in a worker, the canvas is drawn at film size and scaled by CSS,
+// neighbouring frames are blended while moving, and the sharp plates are plain images that fade in at rest.
+import { decoder } from './decode.js';
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), ss = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
-const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)'), base = new URL('..', import.meta.url).href;
-const portrait = () => innerWidth <= innerHeight;
+const calm = matchMedia('(prefers-reduced-motion: reduce)'), base = new URL('..', import.meta.url).href;
+const side = () => innerWidth <= innerHeight ? 'p' : 'l', FILM = { l: [1440, 810], p: [640, 1138] };
 
-// name, frame count, [scroll within chapter -> frame], frames worth a high-resolution still, where the star sits when the next set opens
+// name, frame count, [scroll within chapter -> frame], frames that rest on a sharp plate, where the star sits when the next set opens
 const SETS = [
-  { n: 'hero', len: 51, map: [[0, 0], [.12, 0], [.80, 50]], still: { 0: 'hero' }, star: { l: [.501, .512], p: [.464, .476] } },
-  { n: 'summit', len: 51, map: [[-.22, 0], [.46, 50]], still: { 50: 'summit' }, star: { l: [.883, .166], p: [.892, .157] }, dark: 1 },
-  { n: 'fizz', len: 43, map: [[-.22, 0], [.50, 42]], still: { 42: 'fizz' }, star: { l: [.523, .158], p: [.803, .209] } },
-  { n: 'zeros', len: 67, map: [[-.12, 0], [.15, 26], [.29, 26], [.45, 46], [.58, 46], [.74, 66]], still: { 26: 'zeros1', 46: 'zeros2', 66: 'zeros' }, star: { l: [.426, .239], p: [.592, .28] }, dark: 1 },
-  { n: 'court', len: 59, map: [[-.20, 0], [.56, 58]], still: { 58: 'court' }, star: { l: [.61, .294], p: [.5, .305] } },
-  { n: 'opening', len: 59, map: [[0, 0]], still: { 0: 'opening0', 58: 'opening' } },
+  { n: 'hero', len: 51, map: [[0, 0], [.10, 0], [.80, 50]], still: { 0: 'hero' }, star: { l: [.501, .512], p: [.464, .476] }, col: '#2149d6' },
+  { n: 'summit', len: 51, map: [[-.22, 0], [.46, 50]], still: { 50: 'summit' }, star: { l: [.883, .166], p: [.892, .157] }, dark: 1, col: '#e6ebfb' },
+  { n: 'fizz', len: 43, map: [[-.22, 0], [.50, 42]], still: { 42: 'fizz' }, star: { l: [.51, .378], p: [.803, .209] }, col: '#2149d6' },
+  { n: 'zeros', len: 67, map: [[-.12, 0], [.15, 26], [.29, 26], [.45, 46], [.58, 46], [.74, 66]], still: { 26: 'zeros1', 46: 'zeros2', 66: 'zeros' }, star: { l: [.426, .239], p: [.592, .28] }, dark: 1, col: '#f0e81f' },
+  { n: 'court', len: 59, map: [[-.20, 0], [.56, 58]], still: { 58: 'court' }, star: { l: [.61, .294], p: [.5, .305] }, col: '#2149d6' },
+  { n: 'opening', len: 59, map: [[0, 0]], still: { 0: 'opening0', 58: 'opening' }, col: '#161d4f' },
 ];
 const CUT = [.76, .80, .80, .87, .82]; // where in each chapter the star starts to open
-const HOLD_END = 24;
+const HOLD_END = 24, LAST = 58;
 
-// ---------- frames: compressed in memory, decoded just ahead of the scroll ----------
+// ---------- frames ----------
+const reelsByName = new Map();
+let send, dirty = true;
+const answer = m => { const r = reelsByName.get(m.name); if (!r) { m.bmp?.close(); return; } r.got(m); dirty = true; };
+const engine = new Promise(ok => {
+  const local = () => { if (!send) { const run = decoder(answer); send = m => run(m); ok(); } };
+  try { const w = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' }); w.onerror = local; w.onmessage = e => { if (!e.data.ready) return answer(e.data); if (!send) { send = m => w.postMessage(m); ok(); } }; setTimeout(local, 2500); } catch { local(); }
+});
 class Reel {
-  constructor(name, len) { this.name = name; this.len = len; this.src = null; this.img = new Map(); this.busy = new Set(); this.p = null; }
-  load() { return this.p ??= fetch(`${base}film/${this.name}.json`).then(r => { if (!r.ok) throw new Error(this.name); return r.json(); }).then(j => { this.src = j.frames; this.len = j.frames.length; }).catch(() => { this.p = null; }); }
-  want(i, dir, ahead) { // decode a window, drop the rest
-    if (!this.src) return; const lo = i - (dir < 0 ? ahead : 3), hi = i + (dir < 0 ? 3 : ahead);
-    for (const [k, b] of this.img) if (k < lo - 4 || k > hi + 4) { b.close(); this.img.delete(k); }
-    const q = []; for (let k = Math.max(0, lo); k <= Math.min(this.len - 1, hi); k++) if (!this.img.has(k) && !this.busy.has(k)) q.push(k);
-    q.sort((a, b) => Math.abs(a - i) - Math.abs(b - i)).slice(0, Math.max(0, 6 - this.busy.size)).forEach(k => this.decode(k));
+  constructor(name, len) { this.name = name; this.len = len; this.ready = false; this.img = new Map(); this.busy = new Set(); this.p = null; reelsByName.set(name, this); }
+  load() { return this.p ??= engine.then(() => new Promise(ok => { this.done = ok; send({ load: `${base}film/${this.name}.json`, name: this.name }); })); }
+  got(m) {
+    if (m.failed) { this.p = null; this.done(); } else if (m.len) { this.len = m.len; this.ready = true; this.done(); }
+    else { this.busy.delete(m.k); if (m.bmp) { this.img.get(m.k)?.close(); this.img.set(m.k, m.bmp); } }
   }
-  async decode(k) {
-    this.busy.add(k); try { const s = atob(this.src[k]), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); const b = await createImageBitmap(new Blob([u], { type: 'image/webp' })); this.img.get(k)?.close(); this.img.set(k, b); dirty = true; } catch { } this.busy.delete(k);
+  ask(k) { if (this.ready && !this.img.has(k) && !this.busy.has(k) && this.busy.size < 8) { this.busy.add(k); send({ name: this.name, k }); } }
+  want(i, dir, ahead) { // the frames about to be needed, plus every sixth one so a fast flick always has something close
+    if (!this.ready) return; const lo = Math.max(0, i - (dir < 0 ? ahead : 4)), hi = Math.min(this.len - 1, i + (dir < 0 ? 4 : ahead));
+    for (const [k, b] of this.img) if ((k < lo - 5 || k > hi + 5) && k % 6) { b.close(); this.img.delete(k); }
+    this.ask(i); this.ask(Math.min(this.len - 1, i + 1)); for (let d = 1; d <= ahead; d++) { const k = i + d * dir; if (k >= lo && k <= hi) this.ask(k); } for (let k = 0; k < this.len; k += 6) this.ask(k);
   }
   near(i) { let best = null, d = 1e9; for (const [k, b] of this.img) if (Math.abs(k - i) < d) { d = Math.abs(k - i); best = b; } return best; }
   drop() { for (const b of this.img.values()) b.close(); this.img.clear(); }
 }
-const stills = new Map();
-function still(name) { // high-resolution plate for the moments the film rests
-  const key = `${name}_${o}`; let s = stills.get(key); if (!s) { s = new Image(); s.decoding = 'async'; s.src = `${base}still/${key}.webp`; s.decode?.().then(() => { s.ok = true; dirty = true; }, () => { }); stills.set(key, s); } return s.ok ? s : null;
-}
 
-let o = portrait() ? 'p' : 'l', reels = SETS.map(s => new Reel(`${s.n}_${o}`, s.len)), spin = new Reel(`turn_${o}`, 36), dirty = true;
-const stage = $('#stage'), g = stage.getContext('2d', { alpha: false }), sc = $('#spin'), sg = sc.getContext('2d', { alpha: false });
-let W = 0, H = 0, D = 1, tops = [];
-const sections = $$('main > section'), copies = $$('[data-show]').map(el => ({ el, sec: sections.indexOf(el.closest('section')), r: el.dataset.show.split(',').map(Number) })), nav = $('.nav'), links = $$('.nav a[data-c]');
-function size() {
-  const po = portrait() ? 'p' : 'l'; if (po !== o) { o = po; reels.forEach(r => r.drop()); spin.drop(); reels = SETS.map(s => new Reel(`${s.n}_${o}`, s.len)); spin = new Reel(`turn_${o}`, 36); queue(); }
-  D = Math.min(devicePixelRatio || 1, 2); W = Math.round(innerWidth * D); H = Math.round(innerHeight * D); stage.width = W; stage.height = H; sc.width = Math.round(sc.clientWidth * D); sc.height = Math.round(sc.clientHeight * D);
-  tops = sections.map(s => [s.offsetTop, s.offsetHeight]); dirty = true;
+// ---------- sharp plates ----------
+const plates = $('#plates'), stills = new Map(); let shown = null;
+function still(name) {
+  const key = `${name}_${o}`; let s = stills.get(key);
+  if (!s) { s = new Image(); s.alt = ''; s.decoding = 'async'; s.src = `${base}still/${key}.webp`; s.decode().then(() => { s.ok = true; plates.append(s); dirty = true; }, () => { }); stills.set(key, s); }
+  return s.ok ? s : null;
 }
-async function queue() { const mine = reels; const c = Math.floor(chapter(scrollY)); const order = mine.map((r, i) => [r, i]).sort((a, b) => (Math.abs(a[1] - c) + (a[1] < c ? .5 : 0)) - (Math.abs(b[1] - c) + (b[1] < c ? .5 : 0))); for (const [r] of order) { await r.load(); dirty = true; if (mine !== reels) return; } spin.load().then(() => { dirty = true; }); }
+function rest(s) { if (s === shown) return; shown?.classList.remove('on'); s?.classList.add('on'); shown = s; }
+
+// ---------- layout ----------
+let o = side(), reels, spin, tops = [], VH = innerHeight, turnTop = 0;
+const stage = $('#stage'), wrap = $('#set'), g = stage.getContext('2d', { alpha: false }), sc = $('#spin'), sg = sc.getContext('2d', { alpha: false });
+const sections = $$('main > section'), copies = $$('[data-show]').map(el => ({ el, sec: sections.indexOf(el.closest('section')), r: el.dataset.show.split(',').map(Number), a: -1 })), nav = $('.nav'), links = $$('.nav a[data-c]');
+function reelsFor() {
+  reels?.forEach(r => { r.drop(); reelsByName.delete(r.name); }); if (spin) { spin.drop(); reelsByName.delete(spin.name); }
+  reels = SETS.map(s => new Reel(`${s.n}_${o}`, s.len)); spin = new Reel(`turn_${o}`, 36); [stage.width, stage.height] = [sc.width, sc.height] = FILM[o]; rest(null); lastSpin = -1;
+}
+function size() {
+  if (side() !== o || !reels) { o = side(); reelsFor(); VH = innerHeight; measure(); queue(); }
+  measure(); dirty = true;
+}
+function measure() { VH = innerHeight; tops = sections.map(s => [s.offsetTop, s.offsetHeight]); turnTop = $('#turn').offsetTop; }
+async function queue() { // nearest chapters first, two at a time
+  const mine = reels, left = mine.map((_, i) => i);
+  const next = async () => { while (left.length && mine === reels) { const c = chapter(scrollY); left.sort((a, b) => Math.abs(a + .4 - c) - Math.abs(b + .4 - c)); await mine[left.shift()].load(); } };
+  await mine[left.splice(left.indexOf(Math.floor(chapter(scrollY))), 1)[0]].load(); await Promise.all([next(), next()]); if (mine === reels) spin.load();
+}
 const chapter = y => { let i = 0; while (i < tops.length - 1 && y >= tops[i + 1][0]) i++; return i + clamp((y - tops[i][0]) / tops[i][1], 0, .9999); };
 const at = (m, f) => { if (f <= m[0][0]) return m[0][1]; for (let i = 1; i < m.length; i++) if (f <= m[i][0]) { const [a, x] = m[i - 1], [b, y] = m[i]; return x + (y - x) * (f - a) / (b - a); } return m.at(-1)[1]; };
 
 // ---------- drawing ----------
-const focus = { l: .5, p: .5 };
-function box(iw, ih, w, h) { const k = Math.max(w / iw, h / ih); return [(w - iw * k) * focus[o], (h - ih * k) / 2, iw * k, ih * k]; }
-function plate(c, i, frame, dir, w, h, drift) {
-  const S = SETS[i], r = reels[i], n = Math.round(frame); r.want(n, dir, 12);
-  const [x, y, bw, bh] = box(o === 'l' ? 1440 : 640, o === 'l' ? 810 : 1138, w, h), z = 1.012, dx = drift ? ptr.sx * w * -.005 : 0, dy = drift ? ptr.sy * h * .005 : 0;
-  const put = im => c.drawImage(im, x - bw * (z - 1) / 2 + dx, y - bh * (z - 1) / 2 + dy, bw * z, bh * z);
-  const key = Object.keys(S.still).find(k => Math.abs(k - frame) < .5), im = r.near(n), hi = key !== undefined && still(S.still[key]);
-  if (!im) { const any = hi || still(S.still[Object.keys(S.still)[0]]); if (any) { put(any); return; } c.fillStyle = getComputedStyle(root).getPropertyValue(['--cobalt', '--paper', '--cobalt', '--ball', '--cobalt', '--navy'][i]); c.fillRect(0, 0, w, h); return; }
-  c.imageSmoothingQuality = 'high'; S.a = hi ? Math.min(1, (S.a || 0) + .09) : 0; if (S.a < 1) put(im); // ease the sharper plate in over the film frame
-  if (hi) { c.globalAlpha = S.a; put(hi); c.globalAlpha = 1; if (S.a < 1) again1 = true; }
+let sharp = 6; // 1 blends neighbouring frames evenly (moving); higher settles on one clean frame (still)
+const last = [], dir = [];
+function plate(i, frame) {
+  const r = reels[i], [w, h] = FILM[o]; if (last[i] !== undefined && Math.abs(frame - last[i]) > 1e-3) dir[i] = Math.sign(frame - last[i]); last[i] = frame;
+  const n = Math.floor(frame), k = clamp((frame - n - .5) * sharp + .5); r.want(n, dir[i] || 1, 14);
+  const a = r.img.get(k < .02 || !r.img.has(n + 1) ? n : k > .98 ? n + 1 : n) || r.near(frame);
+  if (!a) { const s = still(Object.values(SETS[i].still)[0]); if (s) g.drawImage(s, 0, 0, w, h); else { g.fillStyle = SETS[i].col; g.fillRect(0, 0, w, h); } return; }
+  g.drawImage(a, 0, 0); if (k >= .02 && k <= .98 && r.img.has(n) && r.img.has(n + 1)) { g.globalAlpha = k; g.drawImage(r.img.get(n + 1), 0, 0); g.globalAlpha = 1; }
 }
-function starPath(c, x, y, R, waist, rot) { c.beginPath(); for (let i = 0; i < 16; i++) { const a = rot + i * Math.PI / 8, r = R * (i % 2 ? waist : i % 4 ? .84 : 1); c[i ? 'lineTo' : 'moveTo'](x + Math.sin(a) * r, y - Math.cos(a) * r); } c.closePath(); }
-let lastF = [], dirF = [], again1 = false;
+function starPath(x, y, R, waist, rot) { g.beginPath(); for (let i = 0; i < 16; i++) { const a = rot + i * Math.PI / 8, r = R * (i % 2 ? waist : i % 4 ? .84 : 1); g[i ? 'lineTo' : 'moveTo'](x + Math.sin(a) * r, y - Math.cos(a) * r); } g.closePath(); }
 function draw(t) {
-  const c = Math.min(5, Math.floor(t)), f = t - c, frame = i => i === 5 ? cap.frame : at(SETS[i].map, t - i);
-  const go = (i, d) => { const fr = frame(i); if (lastF[i] !== undefined && fr !== lastF[i]) dirF[i] = Math.sign(fr - lastF[i]); lastF[i] = fr; plate(g, i, fr, dirF[i] || 1, W, H, d); };
-  go(c, true); let dark = !!SETS[c].dark;
-  const cut = CUT[c]; if (c < 5 && f > cut) {
-    const k = (f - cut) / (1 - cut), q = SETS[c].star[o], [x, y, bw, bh] = box(o === 'l' ? 1440 : 640, o === 'l' ? 810 : 1138, W, H), d = Math.hypot(W, H), e = k * k * (1.6 - .6 * k);
-    g.save(); starPath(g, x + q[0] * bw, y + q[1] * bh, d * (.02 + 2.4 * e), .125 + .62 * ss(.25, 1, k), k * .5); g.clip(); go(c + 1, true); g.restore(); if (k > .72) dark = !!SETS[c + 1].dark;
+  const c = Math.min(5, Math.floor(t)), f = t - c, frame = i => i === 5 ? cap.frame : at(SETS[i].map, t - i), fr = frame(c), wiping = c < 5 && f > CUT[c]; let dark = !!SETS[c].dark;
+  const key = Object.keys(SETS[c].still).find(k => Math.abs(k - fr) < .3), s = key !== undefined && !wiping ? still(SETS[c].still[key]) : null; rest(s);
+  plate(c, fr);
+  if (wiping) {
+    const [w, h] = FILM[o], k = (f - CUT[c]) / (1 - CUT[c]), q = SETS[c].star[o], e = k * k * (1.6 - .6 * k);
+    g.save(); starPath(q[0] * w, q[1] * h, Math.hypot(w, h) * (.02 + 2.4 * e), .125 + .62 * ss(.25, 1, k), k * .5); g.clip(); plate(c + 1, frame(c + 1)); g.restore(); if (k > .72) dark = !!SETS[c + 1].dark;
   }
-  // keep the sets either side ready, release the rest
-  reels.forEach((r, i) => { if (Math.abs(i - t) < 1.4 && i !== c) r.want(Math.round(frame(i)), i > c ? 1 : -1, 6); else if (Math.abs(i - t) > 2.2 && r.img.size) r.drop(); });
-  if (c < 5) Object.values(SETS[c + 1].still).slice(0, 1).forEach(still); Object.values(SETS[c].still).forEach(still);
+  reels.forEach((r, i) => { if (i === c || (wiping && i === c + 1)) return; if (Math.abs(i + .5 - t) < 1.3) r.want(Math.floor(frame(i)), i > c ? 1 : -1, 6); else if (Math.abs(i + .5 - t) > 2 && r.img.size) r.drop(); });
+  if (c < 5) Object.values(SETS[c + 1].still).forEach(still); Object.values(SETS[c].still).forEach(still);
   return [c, dark];
 }
 function copy(t) {
-  for (const { el, sec, r } of copies) { const f = t - sec, a = ss(r[0], r[1], f) * (1 - ss(r[2], r[3], f)), up = f < r[1] ? 1 : -1; el.style.opacity = a.toFixed(3); el.style.transform = calm.matches ? 'none' : `translate3d(0,${((1 - a) * 54 * up).toFixed(1)}px,0)`; el.style.visibility = a < .01 ? 'hidden' : 'visible'; }
+  for (const x of copies) { const f = t - x.sec, r = x.r, a = Math.round(ss(r[0], r[1], f) * (1 - ss(r[2], r[3], f)) * 1000) / 1000; if (a === x.a) continue; x.a = a; const st = x.el.style; st.opacity = a; st.transform = calm.matches ? 'none' : `translate3d(0,${((1 - a) * (f < r[1] ? 54 : -54)).toFixed(1)}px,0)`; st.visibility = a < .01 ? 'hidden' : 'visible'; }
 }
 
 // ---------- input ----------
 const ptr = { x: 0, y: 0, sx: 0, sy: 0 };
-addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; }, { passive: true });
-const cap = { hold: false, k: 0, at: -1, frame: 0 }, btn = $('#hold'), arc = $('#hold .f'), openSec = $('#open'), again = $('#again');
+if (matchMedia('(hover: hover)').matches) addEventListener('pointermove', e => { ptr.x = e.clientX / innerWidth * 2 - 1; ptr.y = 1 - e.clientY / innerHeight * 2; }, { passive: true });
+const cap = { hold: false, k: 0, at: -1, frame: 0, arc: -1 }, btn = $('#hold'), arc = $('#hold .f'), openSec = $('#open'), again = $('#again');
 const say = on => { openSec.classList.toggle('opened', on); btn.tabIndex = on ? -1 : 0; again.tabIndex = on ? 0 : -1; };
 btn.addEventListener('pointerdown', e => { cap.hold = true; e.preventDefault(); btn.focus({ preventScroll: true }); });
 for (const x of ['pointerup', 'pointerleave', 'pointercancel', 'blur']) btn.addEventListener(x, () => { cap.hold = false; });
@@ -94,34 +113,36 @@ btn.addEventListener('keydown', e => { if (e.key === ' ' || e.key === 'Enter') {
 btn.addEventListener('click', e => { if (e.detail === 0) cap.k = 1; }); btn.addEventListener('contextmenu', e => e.preventDefault());
 const recap = () => { cap.at = -1; cap.k = 0; say(false); }; again.addEventListener('click', () => { recap(); btn.focus({ preventScroll: true }); }); say(false);
 function capStep(dt) {
-  if (cap.at < 0) { cap.k = clamp(cap.k + (cap.hold ? dt / 1.1 : cap.k < 1 ? -dt * 2 : 0)); if (cap.k >= 1) { cap.at = 0; cap.hold = false; say(true); sound.pop(); navigator.vibrate?.(30); if (document.activeElement === btn) setTimeout(() => cap.at >= 0 && again.focus({ preventScroll: true }), 900); } } else cap.at = calm.matches ? 9 : cap.at + dt;
-  arc.style.strokeDashoffset = 1 - cap.k; cap.frame = cap.at < 0 ? cap.k * HOLD_END : HOLD_END + (58 - HOLD_END) * (1 - Math.pow(1 - clamp(cap.at / 1.9), 2.2));
+  if (cap.at < 0) { cap.k = clamp(cap.k + (cap.hold ? dt / 1.1 : cap.k < 1 ? -dt * 2 : 0)); if (cap.k >= 1) { cap.at = 0; cap.hold = false; say(true); navigator.vibrate?.(30); if (document.activeElement === btn) setTimeout(() => cap.at >= 0 && again.focus({ preventScroll: true }), 900); } } else cap.at = calm.matches ? 9 : cap.at + dt;
+  if (cap.arc !== cap.k) arc.style.strokeDashoffset = 1 - (cap.arc = cap.k);
+  cap.frame = cap.at < 0 ? cap.k * HOLD_END : HOLD_END + (LAST - HOLD_END) * (1 - Math.pow(1 - clamp(cap.at / 1.9), 2.2));
 }
 // turntable
-const spinS = { a: 0, v: 0, x: null, seen: false }; sc.addEventListener('pointerdown', e => { spinS.x = e.clientX; sc.setPointerCapture(e.pointerId); });
+const spinS = { a: 0, v: 0, x: null, seen: false }; let lastSpin = -1; sc.addEventListener('pointerdown', e => { spinS.x = e.clientX; sc.setPointerCapture(e.pointerId); });
 sc.addEventListener('pointermove', e => { if (spinS.x === null) return; const d = (e.clientX - spinS.x) / Math.min(innerWidth, 900) * 36; spinS.x = e.clientX; spinS.a += d; spinS.v = d; });
 for (const x of ['pointerup', 'pointercancel']) sc.addEventListener(x, () => { spinS.x = null; });
 sc.addEventListener('keydown', e => { const d = { ArrowRight: 2, ArrowLeft: -2 }[e.key]; if (d) { spinS.a += d; spinS.v = 0; e.preventDefault(); } });
-let lastSpin = -1;
-function turn(dt) {
-  const r = sc.getBoundingClientRect(); if (r.bottom < 0 || r.top > innerHeight) { if (spin.img.size && r.top > innerHeight * 2) spin.drop(); return; }
+function turn(dt, y) {
+  if (y + VH < turnTop - VH || y > turnTop + VH * 1.2) { if (spin.img.size && y + VH * 3 < turnTop) spin.drop(); return; }
+  const n = spin.len; for (let k = 0; k < n; k++) spin.ask((k * 5) % n); if (y + VH < turnTop) return;
   if (spinS.x === null) { spinS.a += spinS.v; spinS.v *= Math.exp(-dt * 3.2); if (Math.abs(spinS.v) < .004) spinS.v = 0; if (!calm.matches && spinS.v === 0 && !spinS.seen) spinS.a += dt * 3; } else spinS.seen = true;
-  const n = spin.len, i = ((Math.round(spinS.a) % n) + n) % n; if (!spin.src) return; if (!spin.p) spin.load();
-  for (let k = 0; k < n && spin.busy.size < 6; k++) { const q = (i + (k % 2 ? 1 : -1) * Math.ceil(k / 2) + n) % n; if (!spin.img.has(q) && !spin.busy.has(q)) spin.decode(q); }
-  if (i === lastSpin && !dirty) return; const im = spin.near(i); if (!im) return; lastSpin = i; const [x, y, w, h] = box(im.width, im.height, sc.width, sc.height); sg.imageSmoothingQuality = 'high'; sg.drawImage(im, x, y, w, h); sc.setAttribute('aria-valuenow', Math.round(i / n * 360));
+  const i = ((Math.round(spinS.a) % n) + n) % n; if (i === lastSpin && !dirty) return; const im = spin.near(i); if (!im) return; lastSpin = i; sg.drawImage(im, 0, 0); sc.setAttribute('aria-valuenow', Math.round(i / n * 360));
 }
 
 // ---------- loop ----------
-let cur, last = performance.now(), amb = 0, prev = '';
+let cur, vel = 0, prevT = performance.now(), state = '';
 function tick(now) {
-  requestAnimationFrame(tick); const dt = Math.min(now - last, 60) / 1000; last = now; if (document.hidden) return;
-  const goal = chapter(scrollY); cur = calm.matches || cur === undefined || Math.abs(goal - cur) > 1.4 ? goal : cur + (goal - cur) * (1 - Math.exp(-dt * 8)); if (Math.abs(goal - cur) < 2e-4) cur = goal;
-  const e = 1 - Math.exp(-dt * 5); if (!calm.matches) { ptr.sx += (ptr.x - ptr.sx) * e; ptr.sy += (ptr.y - ptr.sy) * e; } capStep(dt); if (cap.at >= 0 && cur < 4.95) recap(); turn(dt);
-  const end = tops.at(-1)[0] + tops.at(-1)[1], past = scrollY + innerHeight * .06 > end; const state = [cur.toFixed(5), cap.frame.toFixed(2), ptr.sx.toFixed(3), ptr.sy.toFixed(3), past].join();
-  if (state === prev && !dirty) return; prev = state; dirty = false;
-  copy(cur); let c = 5, dark = true; if (scrollY < end) { [c, dark] = draw(cur); } if (past) dark = true; if (again1) dirty = true; again1 = false; nav.classList.toggle('dark', dark); nav.classList.toggle('pill', c === 3 && !past);
-  links.forEach(l => +l.dataset.c === Math.floor(cur + .12) && !past ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'));
-  if (now - amb > 120) { amb = now; sound.ambience([0, 0, 1, 2, 2, 3][c]); }
+  requestAnimationFrame(tick); const dt = Math.min(now - prevT, 50) / 1000; prevT = now; if (document.hidden) return;
+  const y = scrollY, goal = chapter(y);
+  if (calm.matches || cur === undefined || Math.abs(goal - cur) > 1.4) { cur = goal; vel = 0; }
+  else for (let i = 0; i < 4; i++) { const h = dt / 4; vel += ((goal - cur) * 196 - vel * 28) * h; cur += vel * h; } // a spring with no bounce: starts and stops gently
+  if (Math.abs(goal - cur) < 1e-4 && Math.abs(vel) < 1e-3) { cur = goal; vel = 0; }
+  const moving = Math.abs(vel) > .012 || (cap.at >= 0 && cap.at < 1.9) || cap.hold; sharp += ((moving ? 1.7 : 8) - sharp) * (1 - Math.exp(-dt * 9)); if (!moving && sharp > 7.9) sharp = 8;
+  if (!calm.matches) { const e = 1 - Math.exp(-dt * 5); ptr.sx += (ptr.x - ptr.sx) * e; ptr.sy += (ptr.y - ptr.sy) * e; const tr = `translate3d(${(-ptr.sx * .4).toFixed(3)}%,${(ptr.sy * .4).toFixed(3)}%,0) scale(1.012)`; if (tr !== wrap.tr) wrap.style.transform = wrap.tr = tr; }
+  capStep(dt); if (cap.at >= 0 && cur < 4.95) recap(); turn(dt, y);
+  const end = tops.at(-1)[0] + tops.at(-1)[1], past = y + VH * .06 > end, s = `${cur.toFixed(5)},${cap.frame.toFixed(2)},${sharp.toFixed(1)},${past}`;
+  if (s === state && !dirty) return; state = s; dirty = false;
+  copy(cur); let c = 5, dark = true; if (y < end) [c, dark] = draw(cur); if (past) dark = true; nav.classList.toggle('dark', dark); nav.classList.toggle('pill', c === 3 && !past);
+  links.forEach(l => { const on = +l.dataset.c === Math.floor(cur + .12) && !past; if (on !== l.on) { l.on = on; on ? l.setAttribute('aria-current', 'true') : l.removeAttribute('aria-current'); } });
 }
-$('#sound').addEventListener('click', e => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); $('span', e.currentTarget).textContent = on ? 'Sound on' : 'Sound off'; });
-addEventListener('resize', size); document.fonts?.ready.then(size); size(); queue(); requestAnimationFrame(tick);
+addEventListener('resize', size); document.fonts?.ready.then(size); size(); requestAnimationFrame(tick);

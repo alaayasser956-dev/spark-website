@@ -5,6 +5,7 @@ A static site with no build step. Serve the folder with any web server (`npx ser
 - `index.html`: all copy, in order. Each `data-show="in0,in1,out0,out1"` says when a line fades in and out, as a fraction of its scene.
 - `css/style.css`: colours and fonts are tokens at the top.
 - `js/main.js`: the scroll engine. `SETS` maps scroll position to film frames; `star` is where the star sits when it opens onto the next set.
+- `js/worker.js`, `js/decode.js`: load and decode the film off the main thread so scrolling stays smooth.
 - `film/`: rendered frames, one file per set, `_l` for landscape and `_p` for portrait.
 - `still/`: high-resolution plates shown where the film rests, and the whole page when scripting is off.
 
